@@ -1,0 +1,14 @@
+{
+  "name": "mood-wall-app",
+  "version": "1.0.0",
+  "description": "A daily mood wall web app",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "node-fetch": "^3.3.2",
+    "sqlite3": "^5.1.6"
+  }
+}

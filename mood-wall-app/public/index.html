@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>每日心情墙</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .mood-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .post-form {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-400 via-purple-500 to-pink-500 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="max-w-2xl mx-auto">
+            <!-- 标题 -->
+            <div class="text-center mb-8">
+                <h1 class="text-4xl md:text-5xl font-bold text-white mb-2 drop-shadow-lg">
+                    💭 每日心情墙
+                </h1>
+                <p class="text-white/80 text-lg">记录你的心情，分享你的故事</p>
+            </div>
+
+            <!-- 发布表单 -->
+            <div class="bg-white/10 backdrop-blur-md rounded-2xl p-6 mb-6 post-form">
+                <div class="mb-4">
+                    <label for="mood-select" class="block text-white text-lg font-semibold mb-2">
+                        你现在的心情如何？
+                    </label>
+                    <select id="mood-select" class="w-full px-4 py-3 rounded-xl bg-white/20 text-white border border-white/30 focus:outline-none focus:ring-2 focus:ring-white/50 backdrop-blur-sm">
+                        <option value="" class="text-gray-800">请选择你的情绪...</option>
+                        <option value="开心" class="text-gray-800">😊 开心</option>
+                        <option value="平静" class="text-gray-800">☮️ 平静</option>
+                        <option value="焦虑" class="text-gray-800">😰 焦虑</option>
+                        <option value="疲惫" class="text-gray-800">😴 疲惫</option>
+                        <option value="兴奋" class="text-gray-800">🎉 兴奋</option>
+                    </select>
+                </div>
+
+                <div class="mb-4">
+                    <label for="message-input" class="block text-white text-lg font-semibold mb-2">
+                        今天我想说...
+                    </label>
+                    <textarea id="message-input" rows="3" maxlength="100"
+                        class="w-full px-4 py-3 rounded-xl bg-white/20 text-white border border-white/30 focus:outline-none focus:ring-2 focus:ring-white/50 backdrop-blur-sm resize-none"
+                        placeholder="写下你此刻的心情或想分享的话..."></textarea>
+                    <div class="text-white/70 text-sm mt-1 text-right">
+                        <span id="char-count">0</span>/100
+                    </div>
+                </div>
+
+                <button id="post-btn" class="w-full bg-white text-purple-600 font-bold py-3 px-6 rounded-xl hover:bg-purple-50 transition-all duration-300 transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none">
+                    📝 发布心情
+                </button>
+            </div>
+
+            <!-- 心情卡片列表 -->
+            <div id="posts-container" class="space-y-4">
+                <!-- 心情卡片将在这里动态生成 -->
+            </div>
+
+            <!-- 加载状态 -->
+            <div id="loading" class="text-center py-8 hidden">
+                <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-white"></div>
+                <p class="text-white mt-2">正在加载心情记录...</p>
+            </div>
+
+            <!-- 错误提示 -->
+            <div id="error" class="bg-red-500/20 backdrop-blur-md border border-red-500/30 rounded-xl p-4 text-center hidden">
+                <p class="text-red-100">😞 抱歉，操作失败，请稍后再试</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const moodSelect = document.getElementById('mood-select');
+            const messageInput = document.getElementById('message-input');
+            const charCount = document.getElementById('char-count');
+            const postBtn = document.getElementById('post-btn');
+            const postsContainer = document.getElementById('posts-container');
+            const loading = document.getElementById('loading');
+            const error = document.getElementById('error');
+
+            // 字符计数
+            messageInput.addEventListener('input', function() {
+                charCount.textContent = this.value.length;
+            });
+
+            // 获取所有心情记录
+            async function loadPosts() {
+                try {
+                    loading.classList.remove('hidden');
+                    error.classList.add('hidden');
+
+                    const response = await fetch('/api/posts');
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+
+                    const posts = await response.json();
+                    displayPosts(posts);
+                } catch (err) {
+                    console.error('Error loading posts:', err);
+                    error.classList.remove('hidden');
+                } finally {
+                    loading.classList.add('hidden');
+                }
+            }
+
+            // 显示心情卡片
+            function displayPosts(posts) {
+                postsContainer.innerHTML = '';
+
+                if (posts.length === 0) {
+                    postsContainer.innerHTML = `
+                        <div class="text-center py-12">
+                            <p class="text-white/70 text-lg">还没有心情记录，快来发布第一条吧！</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                posts.forEach(post => {
+                    const postCard = createPostCard(post);
+                    postsContainer.appendChild(postCard);
+                });
+            }
+
+            // 创建心情卡片
+            function createPostCard(post) {
+                const card = document.createElement('div');
+                card.className = 'bg-white/10 backdrop-blur-md rounded-2xl p-6 mood-card';
+                card.innerHTML = `
+                    <div class="flex items-start justify-between mb-4">
+                        <div class="flex items-center space-x-3">
+                            <span class="text-2xl">${getMoodEmoji(post.mood)}</span>
+                            <span class="text-white font-semibold text-lg">${post.mood}</span>
+                        </div>
+                        <button class="delete-btn text-white/70 hover:text-white transition-colors duration-200"
+                                data-id="${post.id}">
+                            🗑️
+                        </button>
+                    </div>
+                    <p class="text-white/90 text-lg mb-3 leading-relaxed">${post.message}</p>
+                    <div class="text-white/60 text-sm">
+                        ${formatDate(post.timestamp)}
+                    </div>
+                `;
+
+                // 删除按钮事件
+                const deleteBtn = card.querySelector('.delete-btn');
+                deleteBtn.addEventListener('click', () => deletePost(post.id));
+
+                return card;
+            }
+
+            // 获取情绪表情符号
+            function getMoodEmoji(mood) {
+                const emojiMap = {
+                    '开心': '😊',
+                    '平静': '☮️',
+                    '焦虑': '😰',
+                    '疲惫': '😴',
+                    '兴奋': '🎉'
+                };
+                return emojiMap[mood] || '😐';
+            }
+
+            // 格式化日期
+            function formatDate(timestamp) {
+                const date = new Date(timestamp);
+                return date.toLocaleString('zh-CN', {
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            }
+
+            // 发布心情
+            async function postMood() {
+                const mood = moodSelect.value;
+                const message = messageInput.value.trim();
+
+                if (!mood) {
+                    alert('请选择你的情绪！');
+                    return;
+                }
+
+                if (!message) {
+                    alert('请写下你的心情或想说的话！');
+                    return;
+                }
+
+                try {
+                    postBtn.disabled = true;
+                    postBtn.textContent = '发布中...';
+                    error.classList.add('hidden');
+
+                    const response = await fetch('/api/post', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ mood, message }),
+                    });
+
+                    if (!response.ok) {
+                        const errorData = await response.json();
+                        throw new Error(errorData.error || '发布失败');
+                    }
+
+                    // 清空表单
+                    moodSelect.value = '';
+                    messageInput.value = '';
+                    charCount.textContent = '0';
+
+                    // 重新加载记录
+                    loadPosts();
+                } catch (err) {
+                    console.error('Error posting mood:', err);
+                    alert(err.message);
+                } finally {
+                    postBtn.disabled = false;
+                    postBtn.textContent = '📝 发布心情';
+                }
+            }
+
+            // 删除记录
+            async function deletePost(id) {
+                if (!confirm('确定要删除这条心情记录吗？')) {
+                    return;
+                }
+
+                try {
+                    const response = await fetch(`/api/posts/${id}`, {
+                        method: 'DELETE',
+                    });
+
+                    if (!response.ok) {
+                        const errorData = await response.json();
+                        throw new Error(errorData.error || '删除失败');
+                    }
+
+                    // 重新加载记录
+                    loadPosts();
+                } catch (err) {
+                    console.error('Error deleting post:', err);
+                    alert(err.message);
+                }
+            }
+
+            // 发布按钮点击事件
+            postBtn.addEventListener('click', postMood);
+
+            // 回车键支持发布
+            messageInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                    postBtn.click();
+                }
+            });
+
+            // 页面加载时获取记录
+            loadPosts();
+        });
+    </script>
+</body>
+</html>
